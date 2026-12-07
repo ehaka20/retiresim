@@ -104,6 +104,8 @@ div[data-baseweb="popover"] li:hover{{background:var(--blue-soft)!important;}}
 .rs-hero{{background:linear-gradient(135deg,#fff 0%,#f4f8fe 100%);}}
 div[data-testid="stTabs"] [data-baseweb="tab"]{{border-radius:10px 10px 0 0;}}
 div[data-testid="stTabs"] [aria-selected="true"]{{background:var(--blue-soft);}}
+div[data-testid="stFormSubmitButton"] button,div[data-testid="stFormSubmitButton"] button *{{color:#fff!important;}}
+div[data-testid="InputInstructions"]{{display:none!important;}}
 .rs-top{{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:0 0 1.1rem;}}
 .rs-top .t{{color:var(--ink2);font-size:.95rem;font-weight:500;}}
 .rs-chip{{display:inline-flex;align-items:center;gap:.55rem;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:.3rem .9rem .3rem .35rem;font-size:.88rem;font-weight:600;color:var(--ink);}}

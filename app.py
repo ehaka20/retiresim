@@ -257,7 +257,7 @@ def account_box() -> None:
         with st.expander("Sign in or create an account"):
             mode = st.radio("I want to", ["Sign in", "Create an account"], horizontal=True, key="auth_mode")
             creating = mode == "Create an account"
-            with st.form("auth_form", clear_on_submit=True):
+            with st.form("auth_form", clear_on_submit=False):
                 username = st.text_input("Username", key="auth_user")
                 if creating:
                     display = st.text_input("Your name (optional)", key="auth_display")
