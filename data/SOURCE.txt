@@ -1,0 +1,2 @@
+PLACEHOLDER: this file was randomly generated for development and is NOT real market history.
+Replace data/historical_returns.csv with real annual returns (see README, "Real market data").
