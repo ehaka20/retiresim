@@ -410,75 +410,73 @@ def sidebar(info: DataInfo) -> None:
         account_box()
         st.selectbox("Start from an example", list(PRESETS), key="preset_choice",
                      on_change=on_preset_change)
-        with st.form("plan_form"):
-            st.markdown("### Savings")
-            st.number_input("Portfolio today ($)", min_value=0.0, step=25_000.0, key="w_balance")
-            st.number_input("First-year spending in retirement ($)", min_value=0.0, step=1_000.0,
-                            key="w_spend", help="In today's dollars. It rises with inflation.")
-            st.number_input("Total years to simulate", min_value=1, max_value=70, key="w_years")
-            st.number_input("Of those, years still saving", min_value=0, max_value=69, key="w_acc",
-                            help="Saving years come first. Withdrawals start after them.")
-            st.number_input("Yearly saving ($)", min_value=0.0, step=1_000.0, key="w_contrib")
-            st.number_input("Saving grows faster than inflation by (%)", min_value=0.0, max_value=10.0,
-                            step=0.25, key="w_cgrowth", help="A raise each year that you put into savings.")
-            st.number_input("Employer match ($ a year)", min_value=0.0, step=250.0, key="w_match",
-                            help="Free money from a workplace plan. The Calculators tab works it out from your pay.")
-            st.checkbox("Pause or lower saving for a while", key="w_pause_on",
-                        help="Childcare, buying a home, or a break from work.")
-            st.number_input("Pause starts in year", 0, 69, key="w_pause_start")
-            st.number_input("Pause lasts (years)", 1, 40, key="w_pause_years")
-            st.slider("Share of saving kept during the pause (%)", 0, 100, key="w_pause_keep")
+        with st.form("plan_form", border=False):
+            with st.expander("Savings and timeline", expanded=True):
+                st.number_input("Portfolio today ($)", min_value=0.0, step=25_000.0, key="w_balance")
+                st.number_input("First-year spending in retirement ($)", min_value=0.0, step=1_000.0,
+                                key="w_spend", help="In today's dollars. It rises with inflation.")
+                st.number_input("Total years to simulate", min_value=1, max_value=70, key="w_years")
+                st.number_input("Of those, years still saving", min_value=0, max_value=69, key="w_acc",
+                                help="Saving years come first. Withdrawals start after them.")
+                st.number_input("Yearly saving ($)", min_value=0.0, step=1_000.0, key="w_contrib")
+                st.number_input("Saving grows faster than inflation by (%)", min_value=0.0, max_value=10.0,
+                                step=0.25, key="w_cgrowth", help="A raise each year that you put into savings.")
+                st.number_input("Employer match ($ a year)", min_value=0.0, step=250.0, key="w_match",
+                                help="Free money from a workplace plan. The Calculators tab works it out from your pay.")
+                st.checkbox("Pause or lower saving for a while", key="w_pause_on",
+                            help="Childcare, buying a home, or a break from work.")
+                st.number_input("Pause starts in year", 0, 69, key="w_pause_start")
+                st.number_input("Pause lasts (years)", 1, 40, key="w_pause_years")
+                st.slider("Share of saving kept during the pause (%)", 0, 100, key="w_pause_keep")
 
-            st.markdown("### Investments")
-            st.slider("Stocks (% of portfolio)", 0, 100, key="w_stocks")
-            st.checkbox("Shift toward a different mix over time (glide path)", key="w_glide")
-            st.slider("Stocks in the final year (%)", 0, 100, key="w_glide_end")
-            st.number_input("Yearly fees (%)", min_value=0.0, max_value=5.0, step=0.05, key="w_fee",
-                            help="Fund expenses plus any advisor fee.")
+            with st.expander("Investments"):
+                st.slider("Stocks (% of portfolio)", 0, 100, key="w_stocks")
+                st.checkbox("Shift toward a different mix over time (glide path)", key="w_glide")
+                st.slider("Stocks in the final year (%)", 0, 100, key="w_glide_end")
+                st.number_input("Yearly fees (%)", min_value=0.0, max_value=5.0, step=0.05, key="w_fee",
+                                help="Fund expenses plus any advisor fee.")
 
-            st.markdown("### Spending rule")
-            st.selectbox("Strategy", list(STRATEGY_LABELS.values()), key="w_strategy")
-            with st.expander("Strategy settings"):
-                st.number_input("Dynamic: raise at most (% a year)", 0.0, 20.0, step=0.5, key="w_ceiling")
-                st.number_input("Dynamic: cut at most (% a year)", 0.0, 20.0, step=0.5, key="w_floor")
-                st.number_input("Dynamic: target % of balance", 0.5, 20.0, step=0.25, key="w_dyn_pct")
+            with st.expander("Income and expenses"):
+                st.checkbox("Social Security", key="w_ss_on")
+                st.number_input("Starts in year", 0, 69, key="w_ss_start")
+                st.number_input("Yearly amount ($, today's dollars)", 0.0, step=1_000.0, key="w_ss_amt")
+                st.checkbox("Pension", key="w_pen_on")
+                st.number_input("Pension starts in year", 0, 69, key="w_pen_start")
+                st.number_input("Pension yearly amount ($)", 0.0, step=1_000.0, key="w_pen_amt")
+                st.checkbox("Pension rises with inflation", key="w_pen_cola")
+                st.checkbox("Rental, part-time or other income", key="w_oth_on")
+                st.number_input("Other income starts in year", 0, 69, key="w_oth_start")
+                st.number_input("Other income ends in year", 0, 70, key="w_oth_end")
+                st.number_input("Other income yearly amount ($)", 0.0, step=1_000.0, key="w_oth_amt")
+                st.checkbox("Other income rises with inflation", key="w_oth_cola")
+                st.checkbox("Mortgage", key="w_mort_on", help="Counted on top of your spending. "
+                            "Leave the mortgage out of your spending number if you use this.")
+                st.number_input("Monthly mortgage payment ($)", 0.0, step=50.0, key="w_mort_pay",
+                                help="Principal and interest. Use the Calculators tab to work it out.")
+                st.number_input("Years until it is paid off", 0, 50, key="w_mort_years")
+                st.checkbox("One-time expense", key="w_lump_on")
+                st.number_input("Expense in year", 0, 69, key="w_lump_year")
+                st.number_input("Expense amount ($, today's dollars)", 0.0, step=1_000.0, key="w_lump_amt")
+                st.number_input("Amount to leave behind ($, today's dollars)", 0.0, step=10_000.0,
+                                key="w_legacy")
 
-            st.markdown("### Other money")
-            st.checkbox("Social Security", key="w_ss_on")
-            st.number_input("Starts in year", 0, 69, key="w_ss_start")
-            st.number_input("Yearly amount ($, today's dollars)", 0.0, step=1_000.0, key="w_ss_amt")
-            st.checkbox("Pension", key="w_pen_on")
-            st.number_input("Pension starts in year", 0, 69, key="w_pen_start")
-            st.number_input("Pension yearly amount ($)", 0.0, step=1_000.0, key="w_pen_amt")
-            st.checkbox("Pension rises with inflation", key="w_pen_cola")
-            st.checkbox("Rental, part-time or other income", key="w_oth_on")
-            st.number_input("Other income starts in year", 0, 69, key="w_oth_start")
-            st.number_input("Other income ends in year", 0, 70, key="w_oth_end")
-            st.number_input("Other income yearly amount ($)", 0.0, step=1_000.0, key="w_oth_amt")
-            st.checkbox("Other income rises with inflation", key="w_oth_cola")
-            st.checkbox("Mortgage", key="w_mort_on", help="Counted on top of your spending. "
-                        "Leave the mortgage out of your spending number if you use this.")
-            st.number_input("Monthly mortgage payment ($)", 0.0, step=50.0, key="w_mort_pay",
-                            help="Principal and interest. Use the Calculators tab to work it out.")
-            st.number_input("Years until it is paid off", 0, 50, key="w_mort_years")
-            st.checkbox("One-time expense", key="w_lump_on")
-            st.number_input("Expense in year", 0, 69, key="w_lump_year")
-            st.number_input("Expense amount ($, today's dollars)", 0.0, step=1_000.0, key="w_lump_amt")
-            st.number_input("Amount to leave behind ($, today's dollars)", 0.0, step=10_000.0,
-                            key="w_legacy")
+            with st.expander("Taxes"):
+                st.slider("Pre-tax accounts, 401(k) or traditional IRA (%)", 0, 100, key="w_pretax")
+                st.slider("Roth accounts (%)", 0, 100, key="w_roth",
+                          help="Whatever is left is a regular taxable account.")
+                st.number_input("Tax rate on pre-tax withdrawals (%)", 0.0, 60.0, step=1.0, key="w_pretax_rate")
+                st.number_input("Capital gains rate (%)", 0.0, 60.0, step=1.0, key="w_cg_rate")
+                st.number_input("Tax rate on Social Security and pension (%)", 0.0, 60.0, step=1.0,
+                                key="w_inc_rate")
 
-            st.markdown("### Taxes")
-            st.slider("Pre-tax accounts, 401(k) or traditional IRA (%)", 0, 100, key="w_pretax")
-            st.slider("Roth accounts (%)", 0, 100, key="w_roth",
-                      help="Whatever is left is a regular taxable account.")
-            st.number_input("Tax rate on pre-tax withdrawals (%)", 0.0, 60.0, step=1.0, key="w_pretax_rate")
-            st.number_input("Capital gains rate (%)", 0.0, 60.0, step=1.0, key="w_cg_rate")
-            st.number_input("Tax rate on Social Security and pension (%)", 0.0, 60.0, step=1.0,
-                            key="w_inc_rate")
-
-            st.markdown("### Market model")
-            st.selectbox("Returns come from", list(MODEL_LABELS.values()), key="w_model")
-            with st.expander("Model settings"):
+            with st.expander("Spending rule and market model"):
+                st.selectbox("Strategy", list(STRATEGY_LABELS.values()), key="w_strategy")
+                st.caption("Only for the Dynamic strategy:")
+                st.number_input("Raise at most (% a year)", 0.0, 20.0, step=0.5, key="w_ceiling")
+                st.number_input("Cut at most (% a year)", 0.0, 20.0, step=0.5, key="w_floor")
+                st.number_input("Target % of balance", 0.5, 20.0, step=0.25, key="w_dyn_pct")
+                st.selectbox("Returns come from", list(MODEL_LABELS.values()), key="w_model")
+                st.caption("Model settings. Each one applies only to the model named in it:")
                 st.number_input("Bootstrap: years per block", 1, 10, key="w_block",
                                 help="Above 1 keeps runs of consecutive years together.")
                 st.number_input("Fat tails: degrees of freedom", 2.5, 30.0, step=0.5, key="w_df",
@@ -491,11 +489,11 @@ def sidebar(info: DataInfo) -> None:
                 st.number_input("Inflation (%)", -2.0, 15.0, step=0.25, key="w_a_infl")
                 st.number_input("Inflation volatility (%)", 0.0, 10.0, step=0.25, key="w_a_infl_sd")
                 st.checkbox("Use fat tails with my assumptions", key="w_a_fat")
-            st.number_input("Lower all market returns by (% a year)", -5.0, 5.0, step=0.25,
-                            key="w_haircut", help="A quick way to ask what if returns disappoint.")
-            st.select_slider("Simulations", options=[1000, 2000, 5000, 10000, 20000], key="w_paths")
-            st.number_input("Random seed", 0, 1_000_000, key="w_seed",
-                            help="The same seed gives the same results every time.")
+                st.number_input("Lower all market returns by (% a year)", -5.0, 5.0, step=0.25,
+                                key="w_haircut", help="A quick way to ask what if returns disappoint.")
+                st.select_slider("Simulations", options=[1000, 2000, 5000, 10000, 20000], key="w_paths")
+                st.number_input("Random seed", 0, 1_000_000, key="w_seed",
+                                help="The same seed gives the same results every time.")
             submitted = st.form_submit_button("Run simulation")
         if submitted:
             try:

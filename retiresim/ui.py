@@ -106,6 +106,14 @@ div[data-testid="stTabs"] [data-baseweb="tab"]{{border-radius:10px 10px 0 0;}}
 div[data-testid="stTabs"] [aria-selected="true"]{{background:var(--blue-soft);}}
 div[data-testid="stFormSubmitButton"] button,div[data-testid="stFormSubmitButton"] button *{{color:#fff!important;}}
 div[data-testid="InputInstructions"]{{display:none!important;}}
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{{gap:.7rem;}}
+section[data-testid="stSidebar"] [data-testid="stForm"]{{border:0!important;padding:0!important;}}
+[data-testid="stSidebarContent"]{{overscroll-behavior:contain;scrollbar-width:thin;}}
+section[data-testid="stSidebar"] [data-testid="stExpander"] details{{border-radius:12px;}}
+section[data-testid="stSidebar"] [data-testid="stExpanderDetails"]{{padding-top:.2rem;}}
+[class*="st-key-FormSubmitter-plan_form"]{{position:sticky;bottom:0;z-index:5;width:100%;background:linear-gradient(rgba(255,255,255,0),#fff 40%);padding:1.4rem 0 .7rem;}}
+[class*="st-key-FormSubmitter-plan_form"] [data-testid="stFormSubmitButton"],[class*="st-key-FormSubmitter-plan_form"] button{{width:100%;}}
+[data-testid="stTabs"]>div:first-child{{position:sticky;top:0;z-index:20;background:var(--page);box-shadow:0 1px 0 #dde3e8;}}
 .rs-top{{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:0 0 1.1rem;}}
 .rs-top .t{{color:var(--ink2);font-size:.95rem;font-weight:500;}}
 .rs-chip{{display:inline-flex;align-items:center;gap:.55rem;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:.3rem .9rem .3rem .35rem;font-size:.88rem;font-weight:600;color:var(--ink);}}
