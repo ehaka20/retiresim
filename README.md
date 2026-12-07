@@ -64,9 +64,10 @@ a printable HTML report, and a saved scenario (JSON).
 
 ## Real market data
 
-`data/historical_returns.csv` ships with **randomly generated placeholder
-data** so the project runs out of the box. The app labels it as such. Before
-relying on any result, replace it with real annual returns:
+`data/historical_returns.csv` holds real annual returns, 1928 to 2025, from Aswath Damodaran's
+"Historical Returns on Stocks, Bonds and Bills" (NYU Stern): the S&P 500 including dividends,
+the 10-year US Treasury bond, and yearly inflation. `data/SOURCE.txt` records where it came from.
+To use different data (the app shows a placeholder notice if `SOURCE.txt` starts with PLACEHOLDER):
 
 1. Download annual returns for US stocks, US bonds and inflation, for example
    Aswath Damodaran's "Historical Returns on Stocks, Bonds and Bills" or

@@ -40,7 +40,7 @@ def test_every_preset_renders(preset):
     joined = "".join(fake.markdown_calls)
     assert "rs-hero" in joined and "rs-strip" in joined
     assert len(fake.figures) >= 10
-    assert any("Placeholder" in c or "placeholder" in c for c in fake.markdown_calls)
+    assert not any("placeholder sample data" in c for c in fake.markdown_calls)   # bundled data is real
     labels = [d[0] for d in fake.downloads]
     assert "Download report (HTML)" in labels
 

@@ -1,2 +1,5 @@
-PLACEHOLDER: this file was randomly generated for development and is NOT real market history.
-Replace data/historical_returns.csv with real annual returns (see README, "Real market data").
+Damodaran (NYU Stern) annual returns on US stocks and bonds, with inflation, 1928-2025
+Source file: "Historical Returns on Stocks, Bonds and Bills" (histretSP.xls), downloaded 2026-12-07. 98 annual rows.
+stock_return: S&P 500 total return including dividends. bond_return: 10-year US Treasury bond return (coupon plus price change).
+inflation: yearly change in US consumer prices (CPI, December to December).
+Bond and bill data come from the Federal Reserve (FRED). Source page: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html
