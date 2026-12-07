@@ -34,6 +34,7 @@ from retiresim.data_loader import DataLoadError, load_historical_returns
 from retiresim.datasource import DataInfo, describe_default, describe_upload
 from retiresim.engine import FixedPayment, IncomeStream, LumpSum, TaxProfile
 from retiresim import events, finance, lifestyle, takeaways
+from retiresim.accounts import AccountError, AccountStore
 from retiresim.importer import import_file
 from retiresim.presets import PRESETS, plan_from_json, plan_to_json
 from retiresim.report import (build_html_report, format_currency, results_to_csv, yearly_csv,
@@ -156,6 +157,123 @@ def cached_model_comparison(plan: Plan, token: str):
             "90th percentile ending": format_currency(stats.ending_real_percentiles[90]),
         })
     return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# Accounts (optional: guests can use everything)
+# ---------------------------------------------------------------------------
+@st.cache_resource
+def account_store() -> AccountStore:
+    return AccountStore()
+
+
+def current_user() -> dict | None:
+    return st.session_state.get("user")
+
+
+def _say(message: str, kind: str = "info") -> None:
+    st.session_state["acct_msg"] = (message, kind)
+
+
+def sign_up(username: str, password: str, confirm: str, display_name: str) -> bool:
+    if password != confirm:
+        _say("The two passwords do not match.", "warn")
+        return False
+    try:
+        name = account_store().create_account(username, password, display_name)
+        st.session_state["user"] = account_store().sign_in(name, password)
+    except AccountError as exc:
+        _say(str(exc), "warn")
+        return False
+    _say(f"Welcome, {st.session_state['user']['name']}. Your account is ready.")
+    return True
+
+
+def sign_in(username: str, password: str) -> bool:
+    try:
+        st.session_state["user"] = account_store().sign_in(username, password)
+    except AccountError as exc:
+        _say(str(exc), "warn")
+        return False
+    _say(f"Signed in as {st.session_state['user']['name']}.")
+    return True
+
+
+def sign_out() -> None:
+    for key in ("user", "plan_save_name", "plan_pick"):
+        st.session_state.pop(key, None)
+    _say("You are signed out. Your saved plans are kept for next time.")
+
+
+def save_current_plan() -> None:
+    user = current_user()
+    if not user:
+        return
+    try:
+        name = st.session_state.get("plan_save_name", "")
+        account_store().save_plan(user["username"], name, plan_to_json(st.session_state["committed_plan"]))
+        st.session_state["plan_pick"] = name.strip()
+        _say(f"Saved \u201c{name.strip()}\u201d.")
+    except AccountError as exc:
+        _say(str(exc), "warn")
+
+
+def open_saved_plan() -> None:
+    user, name = current_user(), st.session_state.get("plan_pick")
+    if not user or not name:
+        return
+    try:
+        apply_plan(plan_from_json(account_store().load_plan(user["username"], name)))
+        _say(f"Opened \u201c{name}\u201d.")
+    except (AccountError, ValueError) as exc:
+        _say(str(exc), "warn")
+
+
+def delete_saved_plan() -> None:
+    user, name = current_user(), st.session_state.get("plan_pick")
+    if user and name:
+        account_store().delete_plan(user["username"], name)
+        st.session_state.pop("plan_pick", None)
+        _say(f"Deleted \u201c{name}\u201d.")
+
+
+def account_box() -> None:
+    user = current_user()
+    if user:
+        st.markdown(ui.signed_in_card(user["name"], user["username"]), unsafe_allow_html=True)
+        saved = account_store().list_plans(user["username"])
+        with st.expander("My saved plans", expanded=bool(saved)):
+            st.text_input("Name for this plan", key="plan_save_name", placeholder="For example: Retire at 62")
+            st.button("Save the plan shown now", on_click=save_current_plan, key="b_plan_save")
+            if saved:
+                st.selectbox("Saved plans", saved, key="plan_pick")
+                c1, c2 = st.columns(2)
+                c1.button("Open", on_click=open_saved_plan, key="b_plan_open")
+                c2.button("Delete", on_click=delete_saved_plan, key="b_plan_delete")
+            else:
+                st.caption("Nothing saved yet. Name a plan and save it to see it here.")
+        st.button("Sign out", on_click=sign_out, key="b_signout")
+    else:
+        with st.expander("Sign in or create an account"):
+            mode = st.radio("I want to", ["Sign in", "Create an account"], horizontal=True, key="auth_mode")
+            creating = mode == "Create an account"
+            with st.form("auth_form", clear_on_submit=True):
+                username = st.text_input("Username", key="auth_user")
+                if creating:
+                    display = st.text_input("Your name (optional)", key="auth_display")
+                password = st.text_input("Password", type="password", key="auth_pass")
+                if creating:
+                    confirm = st.text_input("Type the password again", type="password", key="auth_confirm")
+                go = st.form_submit_button("Create account" if creating else "Sign in")
+            if go:
+                done = (sign_up(username, password, confirm, display) if creating
+                        else sign_in(username, password))
+                if done:
+                    st.rerun()
+            st.caption("Accounts are optional. Use a password you do not use anywhere else.")
+    message = st.session_state.pop("acct_msg", None)
+    if message:
+        st.markdown(ui.note(*message), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -289,6 +407,7 @@ def init_state() -> None:
 def sidebar(info: DataInfo) -> None:
     with st.sidebar:
         st.markdown(ui.brand(), unsafe_allow_html=True)
+        account_box()
         st.selectbox("Start from an example", list(PRESETS), key="preset_choice",
                      on_change=on_preset_change)
         with st.form("plan_form"):
@@ -420,7 +539,7 @@ def sidebar(info: DataInfo) -> None:
 # Views
 # ---------------------------------------------------------------------------
 def show(fig) -> None:
-    st.pyplot(fig, use_container_width=True)
+    st.pyplot(fig)
 
 
 def view_overview(plan, result, returns, stats, info):
@@ -442,7 +561,7 @@ def view_overview(plan, result, returns, stats, info):
                           "Today's dollars": [format_currency(v) for v in stats.ending_real_percentiles.values()],
                           "Nominal dollars": [format_currency(stats.ending_nominal_percentiles[p])
                                               for p in stats.ending_real_percentiles]})
-    st.dataframe(table, hide_index=True, use_container_width=True)
+    st.dataframe(table, hide_index=True, width="stretch")
     if plan.legacy_target > 0:
         st.markdown(ui.note(f"{stats.legacy_probability * 100:.0f}% of futures leave at least "
                             f"{format_currency(plan.legacy_target)} (today's dollars)."), unsafe_allow_html=True)
@@ -513,7 +632,7 @@ def view_risk(plan, result, returns, token, stats):
         "The order of returns matters as much as the average."), unsafe_allow_html=True)
     st.markdown(ui.heading("Compare return models",
                            "The same plan under three ways of generating markets."), unsafe_allow_html=True)
-    st.dataframe(cached_model_comparison(plan, token), hide_index=True, use_container_width=True)
+    st.dataframe(cached_model_comparison(plan, token), hide_index=True, width="stretch")
 
 
 def view_strategies(plan, token):
@@ -529,7 +648,7 @@ def view_strategies(plan, token):
              "Average yearly spending": format_currency(v[1].average_real_spending),
              "Median ending balance": format_currency(v[1].ending_real_percentiles[50])}
             for k, v in results.items()]
-    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     show(charts.depletion_chart(results[plan.strategy][0],
                                 {STRATEGY_LABELS[k].split(" (")[0].split(",")[0]: v[0]
                                  for k, v in results.items() if k != plan.strategy and k != "percent_of_balance"}))
@@ -584,7 +703,7 @@ def view_method(plan, info):
         "Average": [f"{h.stock_returns.mean() * 100:.1f}%", f"{h.bond_returns.mean() * 100:.1f}%",
                     f"{h.inflation.mean() * 100:.1f}%"],
         "Volatility": [f"{h.stock_returns.std(ddof=1) * 100:.1f}%", f"{h.bond_returns.std(ddof=1) * 100:.1f}%",
-                       f"{h.inflation.std(ddof=1) * 100:.1f}%"]}), hide_index=True, use_container_width=True)
+                       f"{h.inflation.std(ddof=1) * 100:.1f}%"]}), hide_index=True, width="stretch")
     st.markdown(ui.heading("How it works"), unsafe_allow_html=True)
     st.markdown(
         "Each simulated future is a sequence of yearly stock, bond and inflation rates. "
@@ -703,7 +822,7 @@ def calc_lifestyle(plan):
     st.dataframe(pd.DataFrame({"Category": list(budget), "Per month": [format_currency(v) for v in budget.values()],
                                "Per year": [format_currency(v * 12) for v in budget.values()],
                                "Share": [f"{v / sum(budget.values()) * 100:.0f}%" for v in budget.values()]}),
-                 hide_index=True, use_container_width=True)
+                 hide_index=True, width="stretch")
     st.markdown(ui.stat_strip([
         ("Per month", format_currency(sum(budget.values())), "this lifestyle"),
         ("Per year", format_currency(annual), "first-year spending"),
@@ -727,7 +846,7 @@ def calc_prices(plan):
     st.dataframe(pd.DataFrame({"Item": [r[0] for r in rows],
                                "Today": [f"${r[1]:,.2f}" for r in rows],
                                f"In {years} years": [f"${r[2]:,.2f}" for r in rows]}),
-                 hide_index=True, use_container_width=True)
+                 hide_index=True, width="stretch")
     monthly_now = plan.annual_spending / 12
     st.markdown(ui.stat_strip([
         ("Prices rise by", f"{(finance.future_price(1, infl / 100, years) - 1) * 100:.0f}%", f"over {years} years"),
@@ -776,7 +895,7 @@ def calc_curveballs(plan, token):
         prob, end = cached_success(variant, token)
         rows.append({"Event": label, "Chance it lasts": f"{prob * 100:.0f}%",
                      "Change": f"{(prob - base) * 100:+.0f} points", "Median ending balance": format_currency(end)})
-    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     c1, c2, c3 = st.columns(3)
     c1.button("Life happens: $15,000 expense", on_click=_apply_event, args=("life",), key="b_ev_life")
     c2.button("Pause saving for 5 years", on_click=_apply_event, args=("pause",), key="b_ev_pause")
@@ -888,6 +1007,8 @@ def main() -> None:
         st.markdown(ui.note(f"Could not load the market data: {exc}", "bad"), unsafe_allow_html=True)
         return
     sidebar(info)
+    user = current_user()
+    st.markdown(ui.topbar(user["name"] if user else None), unsafe_allow_html=True)
     if st.session_state.get("plan_error"):
         st.markdown(ui.note(st.session_state["plan_error"], "bad"), unsafe_allow_html=True)
     plan = st.session_state["committed_plan"]

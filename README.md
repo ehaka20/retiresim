@@ -41,6 +41,11 @@ events (a $15,000 expense, pausing saving for 5 years, part-time work) that show
 money lasts. Plain-English sentences above the tabs state the retirement paycheck, how much came from you versus
 growth, and the cost of waiting 5 years. The Overview has a switch between today's dollars and future dollars.
 
+Accounts (optional): the sidebar has Sign in / Create an account. A signed-in person can save named plans, reopen
+or delete them, and sign out. Passwords are stored only as salted PBKDF2-SHA256 hashes in a small SQLite file;
+five wrong passwords in a row lock that account until the app restarts. On a free host the file can be reset when
+the app restarts, so use "Save this plan" (download) for a permanent copy.
+
 Return models: historical bootstrap (single years or blocks of consecutive
 years), Geometric Brownian Motion, fat-tailed Student-t, and your own
 forward-looking assumptions.
@@ -91,6 +96,7 @@ retiresim/
   lifestyle.py             habits, lifestyle budget, price translator
   takeaways.py             plain-English summary sentences
   events.py                one-click life events
+  accounts.py              sign up, sign in, saved plans (SQLite)
   report.py                text, CSV and HTML output
   presets.py               example plans and scenario files
   data_loader.py, importer.py, datasource.py   loading and describing market data

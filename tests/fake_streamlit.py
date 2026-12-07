@@ -44,6 +44,11 @@ class FakeStreamlit(types.ModuleType):
             return args[0]
         return lambda f: f
 
+    def cache_resource(self, *args, **kwargs):
+        if args and callable(args[0]):
+            return args[0]
+        return lambda f: f
+
     def spinner(self, *a, **k): return self._cm()
     def expander(self, *a, **k): return self._cm()
     def form(self, *a, **k): return self._cm()
@@ -79,6 +84,9 @@ class FakeStreamlit(types.ModuleType):
 
     def radio(self, label, options, index=0, key=None, **k):
         return self._value(key, list(options)[index])
+
+    def text_input(self, label, value="", key=None, **k):
+        return self._value(key, value)
 
     def checkbox(self, label, value=False, key=None, **k): return self._value(key, value)
 

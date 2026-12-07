@@ -140,3 +140,72 @@ def test_match_and_pause_widgets_build_the_plan():
                                                        "w_pause_keep": 50}, submit=True)
     plan = mod.st.session_state["committed_plan"]
     assert plan.annual_match == 1_500 and (plan.pause_start, plan.pause_years, plan.pause_keep) == (2, 3, 0.5)
+
+
+def test_guest_sees_sign_in_and_signed_in_user_sees_account_card():
+    fake, _ = run_app()
+    guest = "".join(fake.markdown_calls)
+    assert "Guest" in guest and "class='rs-side-user'" not in guest
+    fake, mod = run_app()
+    assert mod.sign_up("maya", "correct horse", "correct horse", "Maya Rivera")
+    fake.markdown_calls.clear()
+    mod.main()
+    page = "".join(fake.markdown_calls)
+    assert "Maya Rivera" in page and "class='rs-side-user'" in page and "Guest" not in page
+
+
+def test_sign_up_rejects_mismatch_duplicates_and_bad_logins():
+    fake, mod = run_app()
+    assert not mod.sign_up("maya", "correct horse", "different one", "")
+    assert "do not match" in fake.session_state["acct_msg"][0]
+    assert mod.sign_up("maya", "correct horse", "correct horse", "")
+    mod.sign_out()
+    assert "user" not in fake.session_state
+    assert not mod.sign_up("maya", "another pass1", "another pass1", "")
+    assert "taken" in fake.session_state["acct_msg"][0]
+    assert not mod.sign_in("maya", "wrong password")
+    assert "user" not in fake.session_state
+    assert mod.sign_in("MAYA", "correct horse") and fake.session_state["user"]["username"] == "maya"
+
+
+def test_save_open_and_delete_a_plan_through_the_page_callbacks():
+    fake, mod = run_app("Ten years to go")
+    mod.sign_up("maya", "correct horse", "correct horse", "Maya")
+    fake.session_state["plan_save_name"] = "Base case"
+    mod.save_current_plan()
+    assert mod.account_store().list_plans("maya") == ["Base case"]
+    mod.apply_plan(mod.PRESETS["Just retired"])
+    assert fake.session_state["w_acc"] == 0
+    fake.session_state["plan_pick"] = "Base case"
+    mod.open_saved_plan()
+    assert fake.session_state["w_acc"] == 10 and fake.session_state["w_contrib"] == 28_000
+    mod.delete_saved_plan()
+    assert mod.account_store().list_plans("maya") == []
+
+
+def test_plans_are_private_between_accounts_and_survive_sign_out():
+    fake, mod = run_app()
+    mod.sign_up("maya", "correct horse", "correct horse", "")
+    fake.session_state["plan_save_name"] = "Mine"
+    mod.save_current_plan()
+    mod.sign_out()
+    mod.sign_up("sam", "another pass1", "another pass1", "")
+    assert mod.account_store().list_plans("sam") == []
+    mod.sign_out()
+    mod.sign_in("maya", "correct horse")
+    assert mod.account_store().list_plans("maya") == ["Mine"]
+
+
+def test_saving_without_a_name_shows_a_message():
+    fake, mod = run_app()
+    mod.sign_up("maya", "correct horse", "correct horse", "")
+    fake.session_state["plan_save_name"] = "  "
+    mod.save_current_plan()
+    assert "name" in fake.session_state["acct_msg"][0].lower()
+
+
+def test_page_still_renders_for_every_preset_when_signed_in():
+    for preset in PRESETS:
+        fake, mod = run_app(preset)
+        mod.sign_up(f"user-{abs(hash(preset)) % 10_000}", "correct horse", "correct horse", "Test")
+        mod.main()
