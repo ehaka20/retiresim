@@ -605,20 +605,22 @@ def new_random_markets() -> None:
 
 
 def view_overview(plan, result, returns, stats, info):
-    mode = st.radio("Show dollars as", ["Today's dollars", "Future dollars"], horizontal=True,
-                    key="dollars_mode",
-                    help="Today's dollars show what the money will actually buy. "
-                         "Future dollars are the bigger numbers on a future bank statement.")
+    o1, o2 = st.columns(2)
+    with o1:
+        mode = st.radio("Show dollars as", ["Today's dollars", "Future dollars"], horizontal=True,
+                        key="dollars_mode",
+                        help="Today's dollars show what the money will actually buy. "
+                             "Future dollars are the bigger numbers on a future bank statement.")
+    with o2:
+        kind = st.radio("Ending balances as", ["Histogram", "Cumulative"], horizontal=True, key="hist_kind",
+                        help="Cumulative shows the share of futures that end at or below each balance.")
     real = mode == "Today's dollars"
     bands = percentile_real_balance_over_time(result) if real else percentile_balance_over_time(result)
     base = st.session_state.get("baseline")
     ghost = (base["real"] if real else base["nominal"]) if base else None
-    b1, b2, b3 = st.columns([2, 2, 3])
+    b1, b2, _spacer = st.columns([1, 1, 2])
     if base:
         b1.button("Clear pinned plan", on_click=clear_baseline, key="clear_base")
-        b2.markdown(ui.note(f"Pinned: {base['label']}. The dashed orange lines show it; "
-                            f"it lasts in {base['success'] * 100:.0f}% of futures, this plan "
-                            f"{stats.success_probability * 100:.0f}%."), unsafe_allow_html=True)
     else:
         b1.button("Pin this plan to compare", on_click=pin_baseline, key="pin_base",
                   args=(f"{format_currency(plan.annual_spending)} a year from {format_currency(plan.starting_balance)}",
@@ -626,9 +628,13 @@ def view_overview(plan, result, returns, stats, info):
                         stats.success_probability),
                   help="Keeps this plan on the chart as dashed lines while you change the sidebar "
                        "and press Run, so you can see what each change does.")
-    b3.button("Try different random markets", on_click=new_random_markets, key="new_seed",
+    b2.button("New random markets", on_click=new_random_markets, key="new_seed",
               help="The same plan against a fresh set of simulated futures. Results should be close; "
                    "if they swing a lot, raise the number of simulations.")
+    if base:
+        st.markdown(ui.note(f"Pinned: {base['label']}. The dashed orange lines show it. "
+                            f"It lasts in {base['success'] * 100:.0f}% of futures; this plan "
+                            f"{stats.success_probability * 100:.0f}%."), unsafe_allow_html=True)
     left, right = st.columns(2)
     with left:
         fan = charts.fan_chart(result, bands, "Portfolio balance over time ("
@@ -637,8 +643,6 @@ def view_overview(plan, result, returns, stats, info):
         st.download_button("Download this chart (PNG)", png_bytes(fan), "retiresim_balance_chart.png",
                            "image/png", key="png_fan")
     with right:
-        kind = st.radio("Show", ["Histogram", "Cumulative"], horizontal=True, key="hist_kind",
-                        help="Cumulative shows the share of futures that end at or below each balance.")
         show(charts.histogram(result, real=real, cumulative=(kind == "Cumulative")))
     st.markdown(ui.heading("Ending balance",
                            "What is left after the last year, in today's dollars."), unsafe_allow_html=True)
