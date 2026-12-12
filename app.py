@@ -1101,6 +1101,7 @@ def main() -> None:
         st.markdown(ui.note(f"Could not load the market data: {exc}", "bad"), unsafe_allow_html=True)
         return
     sidebar(info)
+    st.components.v1.html(ui.live_format_html(), height=0)   # commas as you type
     user = current_user()
     st.markdown(ui.topbar(user["name"] if user else None), unsafe_allow_html=True)
     if st.session_state.get("plan_error"):
