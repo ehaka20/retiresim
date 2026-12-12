@@ -140,8 +140,8 @@ section[data-testid="stSidebar"] [data-baseweb="input"]:focus-within{{border-col
 div[data-baseweb="popover"] ul,div[data-baseweb="popover"] [role="listbox"]{{background:#fff!important;}}
 div[data-baseweb="popover"] li,div[data-baseweb="popover"] li *{{color:var(--ink)!important;}}
 div[data-baseweb="popover"] li:hover{{background:var(--blue-soft)!important;}}
-.stApp [data-testid="stTooltipIcon"] button{{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;}}
-.stApp [data-testid="stTooltipIcon"] svg{{fill:none!important;color:var(--muted);}}
+.stApp [data-testid="stTooltipIcon"] button[aria-label^="Help"]{{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;}}
+.stApp [data-testid="stTooltipIcon"] button[aria-label^="Help"] svg{{fill:none!important;color:var(--muted);}}
 .stApp .stButton button,.stApp .stDownloadButton button{{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;font-weight:600;transition:border-color .15s,box-shadow .15s,background .15s;}}
 .stApp .stButton button:hover,.stApp .stDownloadButton button:hover{{border-color:var(--blue);color:var(--blue-deep);box-shadow:0 0 0 3px rgba(111,220,184,.45);}}
 .stApp .stButton button:focus-visible,.stApp input:focus-visible{{outline:2px solid var(--blue);outline-offset:2px;}}
