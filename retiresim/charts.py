@@ -89,7 +89,8 @@ def _finish(fig, ax, title=None, xlabel=None, ylabel=None, right_pad=0.0):
 
 
 def fan_chart(result: SimulationResult, percentiles_over_time: dict[int, np.ndarray],
-              title: str = "Portfolio balance over time") -> Figure:
+              title: str = "Portfolio balance over time",
+              baseline: dict[int, np.ndarray] | None = None) -> Figure:
     """Median line with 25-75 and 10-90 percentile bands over time."""
     fig, ax = _canvas()
     years = np.arange(result.balances.shape[1])
@@ -97,6 +98,11 @@ def fan_chart(result: SimulationResult, percentiles_over_time: dict[int, np.ndar
     ax.fill_between(years, p[10], p[90], color=BLUE_SOFT, linewidth=0, label="10th to 90th percentile")
     ax.fill_between(years, p[25], p[75], color=BLUE_MID, alpha=0.55, linewidth=0, label="25th to 75th percentile")
     ax.plot(years, p[50], color=BLUE_DEEP, linewidth=2, label="Median")
+    if baseline is not None and len(baseline[50]) == len(years):
+        ghost = (0, (4, 3))
+        ax.plot(years, baseline[90], color=ORANGE, linewidth=1.2, linestyle=ghost, alpha=0.8)
+        ax.plot(years, baseline[10], color=ORANGE, linewidth=1.2, linestyle=ghost, alpha=0.8)
+        ax.plot(years, baseline[50], color=ORANGE, linewidth=1.8, linestyle=ghost, label="Pinned plan (median, 10th, 90th)")
     ax.set_ylim(bottom=0)
     ax.yaxis.set_major_formatter(FuncFormatter(_money))
     _label(ax, years[-1], p[90][-1], "90th", MUTED)
@@ -106,10 +112,29 @@ def fan_chart(result: SimulationResult, percentiles_over_time: dict[int, np.ndar
     return _finish(fig, ax, title, "Year", None, right_pad=0.06)
 
 
-def histogram(result: SimulationResult, real: bool = False) -> Figure:
-    """Distribution of ending balances across all simulated paths."""
+def histogram(result: SimulationResult, real: bool = False, cumulative: bool = False) -> Figure:
+    """Distribution of ending balances across all simulated paths.
+
+    With cumulative=True it shows the share of futures that end at or below
+    each balance, so any dollar amount can be read off as a probability."""
     fig, ax = _canvas()
     data = result.real_balances[:, -1] if real else result.balances[:, -1]
+    suffix = " (today's dollars)" if real else ""
+    if cumulative:
+        xs = np.sort(data)
+        ys = np.arange(1, len(xs) + 1) / len(xs) * 100
+        ax.plot(xs, ys, color=BLUE, linewidth=2)
+        for q in (10, 50, 90):
+            v = float(np.percentile(data, q))
+            ax.plot([v, v], [0, q], color=MUTED, linewidth=1, linestyle=(0, (3, 3)))
+            ax.plot([xs[0], v], [q, q], color=MUTED, linewidth=1, linestyle=(0, (3, 3)))
+            _label(ax, v, q + 3, f"{q}% end below {_money(v, None)}", BLUE_DEEP)
+        ax.set_ylim(0, 105)
+        ax.set_xlim(min(0.0, float(xs[0])), float(np.percentile(data, 99)) * 1.05 or 1.0)
+        ax.xaxis.set_major_formatter(FuncFormatter(_money))
+        ax.yaxis.set_major_formatter(FuncFormatter(_percent))
+        return _finish(fig, ax, "Share of futures ending at or below each balance" + suffix,
+                       "Ending balance", None)
     ax.hist(data, bins=50, color=BLUE, alpha=0.85, linewidth=0)
     ax.xaxis.set_major_formatter(FuncFormatter(_money))
     ax.axvline(np.median(data), color=BLUE_DEEP, linewidth=1.5)

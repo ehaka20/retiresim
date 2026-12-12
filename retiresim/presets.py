@@ -74,6 +74,7 @@ def plan_from_dict(d: dict) -> Plan:
     d["lump_sums"] = tuple(LumpSum(**s) for s in d.get("lump_sums", []))
     d["payments"] = tuple(FixedPayment(**s) for s in d.get("payments", []))
     d["taxes"] = TaxProfile(**d.get("taxes", {}))
+    d["stress"] = tuple(d.get("stress", ()))
     plan = Plan(**d)
     plan.to_config()          # validates ranges
     return plan

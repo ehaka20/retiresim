@@ -49,6 +49,7 @@ class Plan:
     taxes: TaxProfile = field(default_factory=TaxProfile)
     return_adjustment: float = 0.0
     legacy_target: float = 0.0             # today's dollars
+    stress: tuple = ()                     # names from STRESS_TESTS, e.g. ("crash",)
 
     def with_(self, **changes) -> "Plan":
         return replace(self, **changes)
@@ -87,10 +88,40 @@ class Plan:
         return get_model(self.model, history, **params)
 
 
+STRESS_TESTS = {
+    "crash": "Early crash: stocks fall 35% in the first two years of retirement",
+    "stagflation": "Stagflation: 6.5% inflation for three years while stocks earn no real return",
+}
+CRASH_DROP = 0.35
+STAGFLATION_RATE = 0.065
+
+
+def apply_stress(sr: SimulatedReturns, plan: Plan) -> SimulatedReturns:
+    """Overwrites a few years of the random draw with a chosen bad stretch.
+
+    Both stretches start the year retirement begins, which is when a bad
+    stretch does the most damage (sequence risk). Every path gets the same
+    shock; the rest of each path stays random.
+    """
+    if not plan.stress:
+        return sr
+    stock, bond, infl = sr.stock_returns.copy(), sr.bond_returns.copy(), sr.inflation.copy()
+    start = min(plan.accumulation_years, sr.n_years - 1)
+    if "crash" in plan.stress:
+        per_year = (1.0 - CRASH_DROP) ** 0.5 - 1.0          # two years that add up to -35%
+        stock[:, start:start + 2] = per_year
+    if "stagflation" in plan.stress:
+        window = slice(start, start + 3)
+        real = (1.0 + stock[:, window]) / (1.0 + infl[:, window]) - 1.0
+        infl[:, window] = STAGFLATION_RATE
+        stock[:, window] = (1.0 + np.minimum(real, 0.0)) * (1.0 + STAGFLATION_RATE) - 1.0
+    return SimulatedReturns(stock, bond, infl)
+
+
 def simulate_returns(plan: Plan, history: HistoricalReturns) -> SimulatedReturns:
     """Draws the random returns for a plan (depends only on model, seed, size)."""
     rng = np.random.default_rng(plan.seed)
-    return plan.make_model(history).simulate(plan.n_paths, plan.n_years, rng)
+    return apply_stress(plan.make_model(history).simulate(plan.n_paths, plan.n_years, rng), plan)
 
 
 def run_plan(plan: Plan, history: HistoricalReturns,
