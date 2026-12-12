@@ -34,6 +34,7 @@ from retiresim.data_loader import DataLoadError, load_historical_returns
 from retiresim.datasource import DataInfo, describe_default, describe_upload
 from retiresim.engine import FixedPayment, IncomeStream, LumpSum, TaxProfile
 from retiresim import events, finance, lifestyle, takeaways
+from retiresim.fields import format_number, parse_number
 from retiresim.accounts import AccountError, AccountStore
 from retiresim.importer import import_file
 from retiresim.presets import PRESETS, plan_from_json, plan_to_json
@@ -325,6 +326,39 @@ def plan_to_widgets(plan: Plan) -> dict:
     }
 
 
+def num_input(box, label, min_value=None, max_value=None, value=None, step=None, key=None, help=None,
+              label_visibility="visible"):
+    """A number field built from a plain text box (see retiresim/fields.py).
+
+    With a key, the number lives in session_state[key] so presets and
+    calculators can set it. Without one, the field keeps its own state.
+    """
+    integer = isinstance(min_value, int) and not isinstance(min_value, bool) and not isinstance(step, float) \
+        and not isinstance(value, float)
+    ss = st.session_state
+    tkey = f"{key or label}__text"
+    if key is None:
+        if value is None:
+            value = min_value if min_value is not None else 0
+        if tkey not in ss:
+            ss[tkey] = format_number(value, integer)
+        current = value
+    else:
+        current = ss.get(key, value if value is not None else (min_value or 0))
+        if ss.get(f"{key}__shown") != current or tkey not in ss:
+            ss[tkey] = format_number(current, integer)
+            ss[f"{key}__shown"] = current
+    typed = box.text_input(label, key=tkey, help=help, label_visibility=label_visibility)
+    number, problem = parse_number(typed, integer, min_value, max_value)
+    if problem:
+        box.markdown(ui.field_error(problem), unsafe_allow_html=True)
+        return current
+    if key is not None:
+        ss[key] = number
+        ss[f"{key}__shown"] = number
+    return number
+
+
 def apply_plan(plan: Plan) -> None:
     for key, value in plan_to_widgets(plan).items():
         st.session_state[key] = value
@@ -412,87 +446,87 @@ def sidebar(info: DataInfo) -> None:
                      on_change=on_preset_change)
         with st.form("plan_form", border=False):
             with st.expander("Savings and timeline", expanded=True):
-                st.number_input("Portfolio today ($)", min_value=0.0, step=25_000.0, key="w_balance")
-                st.number_input("First-year spending in retirement ($)", min_value=0.0, step=1_000.0,
+                num_input(st, "Portfolio today ($)", min_value=0.0, step=25_000.0, key="w_balance")
+                num_input(st, "First-year spending in retirement ($)", min_value=0.0, step=1_000.0,
                                 key="w_spend", help="In today's dollars. It rises with inflation.")
-                st.number_input("Total years to simulate", min_value=1, max_value=70, key="w_years")
-                st.number_input("Of those, years still saving", min_value=0, max_value=69, key="w_acc",
+                num_input(st, "Total years to simulate", min_value=1, max_value=70, key="w_years")
+                num_input(st, "Of those, years still saving", min_value=0, max_value=69, key="w_acc",
                                 help="Saving years come first. Withdrawals start after them.")
-                st.number_input("Yearly saving ($)", min_value=0.0, step=1_000.0, key="w_contrib")
-                st.number_input("Saving grows faster than inflation by (%)", min_value=0.0, max_value=10.0,
+                num_input(st, "Yearly saving ($)", min_value=0.0, step=1_000.0, key="w_contrib")
+                num_input(st, "Saving grows faster than inflation by (%)", min_value=0.0, max_value=10.0,
                                 step=0.25, key="w_cgrowth", help="A raise each year that you put into savings.")
-                st.number_input("Employer match ($ a year)", min_value=0.0, step=250.0, key="w_match",
+                num_input(st, "Employer match ($ a year)", min_value=0.0, step=250.0, key="w_match",
                                 help="Free money from a workplace plan. The Calculators tab works it out from your pay.")
                 st.checkbox("Pause or lower saving for a while", key="w_pause_on",
                             help="Childcare, buying a home, or a break from work.")
-                st.number_input("Pause starts in year", 0, 69, key="w_pause_start")
-                st.number_input("Pause lasts (years)", 1, 40, key="w_pause_years")
+                num_input(st, "Pause starts in year", 0, 69, key="w_pause_start")
+                num_input(st, "Pause lasts (years)", 1, 40, key="w_pause_years")
                 st.slider("Share of saving kept during the pause (%)", 0, 100, key="w_pause_keep")
 
             with st.expander("Investments"):
                 st.slider("Stocks (% of portfolio)", 0, 100, key="w_stocks")
                 st.checkbox("Shift toward a different mix over time (glide path)", key="w_glide")
                 st.slider("Stocks in the final year (%)", 0, 100, key="w_glide_end")
-                st.number_input("Yearly fees (%)", min_value=0.0, max_value=5.0, step=0.05, key="w_fee",
+                num_input(st, "Yearly fees (%)", min_value=0.0, max_value=5.0, step=0.05, key="w_fee",
                                 help="Fund expenses plus any advisor fee.")
 
             with st.expander("Income and expenses"):
                 st.checkbox("Social Security", key="w_ss_on")
-                st.number_input("Starts in year", 0, 69, key="w_ss_start")
-                st.number_input("Yearly amount ($, today's dollars)", 0.0, step=1_000.0, key="w_ss_amt")
+                num_input(st, "Starts in year", 0, 69, key="w_ss_start")
+                num_input(st, "Yearly amount ($, today's dollars)", 0.0, step=1_000.0, key="w_ss_amt")
                 st.checkbox("Pension", key="w_pen_on")
-                st.number_input("Pension starts in year", 0, 69, key="w_pen_start")
-                st.number_input("Pension yearly amount ($)", 0.0, step=1_000.0, key="w_pen_amt")
+                num_input(st, "Pension starts in year", 0, 69, key="w_pen_start")
+                num_input(st, "Pension yearly amount ($)", 0.0, step=1_000.0, key="w_pen_amt")
                 st.checkbox("Pension rises with inflation", key="w_pen_cola")
                 st.checkbox("Rental, part-time or other income", key="w_oth_on")
-                st.number_input("Other income starts in year", 0, 69, key="w_oth_start")
-                st.number_input("Other income ends in year", 0, 70, key="w_oth_end")
-                st.number_input("Other income yearly amount ($)", 0.0, step=1_000.0, key="w_oth_amt")
+                num_input(st, "Other income starts in year", 0, 69, key="w_oth_start")
+                num_input(st, "Other income ends in year", 0, 70, key="w_oth_end")
+                num_input(st, "Other income yearly amount ($)", 0.0, step=1_000.0, key="w_oth_amt")
                 st.checkbox("Other income rises with inflation", key="w_oth_cola")
                 st.checkbox("Mortgage", key="w_mort_on", help="Counted on top of your spending. "
                             "Leave the mortgage out of your spending number if you use this.")
-                st.number_input("Monthly mortgage payment ($)", 0.0, step=50.0, key="w_mort_pay",
+                num_input(st, "Monthly mortgage payment ($)", 0.0, step=50.0, key="w_mort_pay",
                                 help="Principal and interest. Use the Calculators tab to work it out.")
-                st.number_input("Years until it is paid off", 0, 50, key="w_mort_years")
+                num_input(st, "Years until it is paid off", 0, 50, key="w_mort_years")
                 st.checkbox("One-time expense", key="w_lump_on")
-                st.number_input("Expense in year", 0, 69, key="w_lump_year")
-                st.number_input("Expense amount ($, today's dollars)", 0.0, step=1_000.0, key="w_lump_amt")
-                st.number_input("Amount to leave behind ($, today's dollars)", 0.0, step=10_000.0,
+                num_input(st, "Expense in year", 0, 69, key="w_lump_year")
+                num_input(st, "Expense amount ($, today's dollars)", 0.0, step=1_000.0, key="w_lump_amt")
+                num_input(st, "Amount to leave behind ($, today's dollars)", 0.0, step=10_000.0,
                                 key="w_legacy")
 
             with st.expander("Taxes"):
                 st.slider("Pre-tax accounts, 401(k) or traditional IRA (%)", 0, 100, key="w_pretax")
                 st.slider("Roth accounts (%)", 0, 100, key="w_roth",
                           help="Whatever is left is a regular taxable account.")
-                st.number_input("Tax rate on pre-tax withdrawals (%)", 0.0, 60.0, step=1.0, key="w_pretax_rate")
-                st.number_input("Capital gains rate (%)", 0.0, 60.0, step=1.0, key="w_cg_rate")
-                st.number_input("Tax rate on Social Security and pension (%)", 0.0, 60.0, step=1.0,
+                num_input(st, "Tax rate on pre-tax withdrawals (%)", 0.0, 60.0, step=1.0, key="w_pretax_rate")
+                num_input(st, "Capital gains rate (%)", 0.0, 60.0, step=1.0, key="w_cg_rate")
+                num_input(st, "Tax rate on Social Security and pension (%)", 0.0, 60.0, step=1.0,
                                 key="w_inc_rate")
 
             with st.expander("Spending rule and market model"):
                 st.selectbox("Strategy", list(STRATEGY_LABELS.values()), key="w_strategy")
                 st.caption("Only for the Dynamic strategy:")
-                st.number_input("Raise at most (% a year)", 0.0, 20.0, step=0.5, key="w_ceiling")
-                st.number_input("Cut at most (% a year)", 0.0, 20.0, step=0.5, key="w_floor")
-                st.number_input("Target % of balance", 0.5, 20.0, step=0.25, key="w_dyn_pct")
+                num_input(st, "Raise at most (% a year)", 0.0, 20.0, step=0.5, key="w_ceiling")
+                num_input(st, "Cut at most (% a year)", 0.0, 20.0, step=0.5, key="w_floor")
+                num_input(st, "Target % of balance", 0.5, 20.0, step=0.25, key="w_dyn_pct")
                 st.selectbox("Returns come from", list(MODEL_LABELS.values()), key="w_model")
                 st.caption("Model settings. Each one applies only to the model named in it:")
-                st.number_input("Bootstrap: years per block", 1, 10, key="w_block",
+                num_input(st, "Bootstrap: years per block", 1, 10, key="w_block",
                                 help="Above 1 keeps runs of consecutive years together.")
-                st.number_input("Fat tails: degrees of freedom", 2.5, 30.0, step=0.5, key="w_df",
+                num_input(st, "Fat tails: degrees of freedom", 2.5, 30.0, step=0.5, key="w_df",
                                 help="Lower means more extreme years.")
-                st.number_input("My assumption: stock return (%)", -10.0, 20.0, step=0.25, key="w_a_stock")
-                st.number_input("Stock volatility (%)", 0.0, 60.0, step=0.5, key="w_a_stock_sd")
-                st.number_input("Bond return (%)", -5.0, 15.0, step=0.25, key="w_a_bond")
-                st.number_input("Bond volatility (%)", 0.0, 30.0, step=0.5, key="w_a_bond_sd")
-                st.number_input("Stock and bond correlation", -1.0, 1.0, step=0.05, key="w_a_corr")
-                st.number_input("Inflation (%)", -2.0, 15.0, step=0.25, key="w_a_infl")
-                st.number_input("Inflation volatility (%)", 0.0, 10.0, step=0.25, key="w_a_infl_sd")
+                num_input(st, "My assumption: stock return (%)", -10.0, 20.0, step=0.25, key="w_a_stock")
+                num_input(st, "Stock volatility (%)", 0.0, 60.0, step=0.5, key="w_a_stock_sd")
+                num_input(st, "Bond return (%)", -5.0, 15.0, step=0.25, key="w_a_bond")
+                num_input(st, "Bond volatility (%)", 0.0, 30.0, step=0.5, key="w_a_bond_sd")
+                num_input(st, "Stock and bond correlation", -1.0, 1.0, step=0.05, key="w_a_corr")
+                num_input(st, "Inflation (%)", -2.0, 15.0, step=0.25, key="w_a_infl")
+                num_input(st, "Inflation volatility (%)", 0.0, 10.0, step=0.25, key="w_a_infl_sd")
                 st.checkbox("Use fat tails with my assumptions", key="w_a_fat")
-                st.number_input("Lower all market returns by (% a year)", -5.0, 5.0, step=0.25,
+                num_input(st, "Lower all market returns by (% a year)", -5.0, 5.0, step=0.25,
                                 key="w_haircut", help="A quick way to ask what if returns disappoint.")
                 st.select_slider("Simulations", options=[1000, 2000, 5000, 10000, 20000], key="w_paths")
-                st.number_input("Random seed", 0, 1_000_000, key="w_seed",
+                num_input(st, "Random seed", 0, 1_000_000, key="w_seed",
                                 help="The same seed gives the same results every time.")
             submitted = st.form_submit_button("Run simulation")
         if submitted:
@@ -767,17 +801,17 @@ def calc_habits(plan):
                            "Small things you do every week, invested instead. Tick the ones you would change."),
                 unsafe_allow_html=True)
     g1, g2, g3 = st.columns(3)
-    years = g1.number_input("Years invested", min_value=1, max_value=60,
+    years = num_input(g1, "Years invested", min_value=1, max_value=60,
                             value=int(max(plan.accumulation_years, 30)), key="c_hab_years")
-    rate = g2.number_input("Expected return (% a year)", min_value=0.0, max_value=20.0, value=7.0,
+    rate = num_input(g2, "Expected return (% a year)", min_value=0.0, max_value=20.0, value=7.0,
                            step=0.25, key="c_hab_return")
-    infl = g3.number_input("Expected inflation (% a year)", min_value=0.0, max_value=15.0, value=2.5,
+    infl = num_input(g3, "Expected inflation (% a year)", min_value=0.0, max_value=15.0, value=2.5,
                            step=0.25, key="c_hab_infl")
     chosen, names, todays = 0.0, [], []
     for i, habit in enumerate(lifestyle.HABITS):
         a, b = st.columns([3, 1])
         on = a.checkbox(f"{habit.name} ({habit.detail})", value=i == 0, key=f"c_hab_on_{i}")
-        amount = b.number_input("$ a month", min_value=0.0, value=habit.monthly, step=5.0,
+        amount = num_input(b, "$ a month", min_value=0.0, value=habit.monthly, step=5.0,
                                 key=f"c_hab_amt_{i}", label_visibility="collapsed")
         if on:
             chosen += amount
@@ -807,12 +841,12 @@ def calc_lifestyle(plan):
     dining = c.select_slider("Groceries and dining", options=list(lifestyle.DINING),
                              value="Some dining out", key="c_life_dining")
     d, e, f, g = st.columns(4)
-    age = d.number_input("Age when you retire", min_value=50, max_value=80, value=65, key="c_life_age")
-    health = e.number_input("Healthcare at 65 ($ a month)", min_value=0.0, value=650.0, step=25.0,
+    age = num_input(d, "Age when you retire", min_value=50, max_value=80, value=65, key="c_life_age")
+    health = num_input(e, "Healthcare at 65 ($ a month)", min_value=0.0, value=650.0, step=25.0,
                             key="c_life_health", help="Medicare premiums, dental and vision, prescriptions, gym.")
     trips = f.slider("Trips a year", 0, 8, 2, key="c_life_trips")
-    trip_cost = g.number_input("Cost of a trip ($)", min_value=0.0, value=3_000.0, step=250.0, key="c_life_tripcost")
-    leisure = st.number_input("Everyday fun, hobbies, gifts ($ a month)", min_value=0.0, value=300.0, step=25.0,
+    trip_cost = num_input(g, "Cost of a trip ($)", min_value=0.0, value=3_000.0, step=250.0, key="c_life_tripcost")
+    leisure = num_input(st, "Everyday fun, hobbies, gifts ($ a month)", min_value=0.0, value=300.0, step=25.0,
                               key="c_life_leisure")
     budget = lifestyle.lifestyle_budget(housing, dining, car, lifestyle.healthcare_monthly(health, age),
                                         trips, trip_cost, leisure)
@@ -836,9 +870,9 @@ def calc_prices(plan):
                            "Prices rise a little every year. Here is what today's everyday items cost later."),
                 unsafe_allow_html=True)
     a, b = st.columns(2)
-    years = a.number_input("Years from now", min_value=1, max_value=60,
+    years = num_input(a, "Years from now", min_value=1, max_value=60,
                            value=int(max(plan.accumulation_years, 30)), key="c_price_years")
-    infl = b.number_input("Inflation (% a year)", min_value=0.0, max_value=15.0, value=3.0, step=0.25,
+    infl = num_input(b, "Inflation (% a year)", min_value=0.0, max_value=15.0, value=3.0, step=0.25,
                           key="c_price_infl")
     rows = lifestyle.price_table(infl / 100, years)
     st.dataframe(pd.DataFrame({"Item": [r[0] for r in rows],
@@ -860,12 +894,12 @@ def calc_match(plan):
                            "Free money from a workplace plan. Enter your pay and the match your employer offers."),
                 unsafe_allow_html=True)
     a, b, c, d = st.columns(4)
-    pay = a.number_input("Your yearly pay ($)", min_value=0.0, value=60_000.0, step=2_500.0, key="c_match_pay")
-    own_pct = b.number_input("You save (% of pay)", min_value=0.0, max_value=100.0, value=6.0, step=0.5,
+    pay = num_input(a, "Your yearly pay ($)", min_value=0.0, value=60_000.0, step=2_500.0, key="c_match_pay")
+    own_pct = num_input(b, "You save (% of pay)", min_value=0.0, max_value=100.0, value=6.0, step=0.5,
                              key="c_match_own")
-    rate = c.number_input("Employer matches (%)", min_value=0.0, max_value=200.0, value=50.0, step=5.0,
+    rate = num_input(c, "Employer matches (%)", min_value=0.0, max_value=200.0, value=50.0, step=5.0,
                           key="c_match_rate")
-    cap = d.number_input("Match applies up to (% of pay)", min_value=0.0, max_value=100.0, value=6.0, step=0.5,
+    cap = num_input(d, "Match applies up to (% of pay)", min_value=0.0, max_value=100.0, value=6.0, step=0.5,
                          key="c_match_cap")
     own = pay * own_pct / 100
     match = finance.employer_match(pay, own, rate / 100, cap / 100)
@@ -921,7 +955,7 @@ def view_calculators(plan, token):
     defaults = (1800, 450, 700, 600, 600, 400, 150, 300)
     for i, (name, default) in enumerate(zip(finance.BUDGET_CATEGORIES, defaults)):
         with cols[i % 2]:
-            monthly[name] = st.number_input(f"{name} ($ a month)", min_value=0.0, value=float(default),
+            monthly[name] = num_input(st, f"{name} ($ a month)", min_value=0.0, value=float(default),
                                             step=25.0, key=f"c_budget_{i}")
     annual = finance.budget_total(monthly)
     st.markdown(ui.stat_strip([
@@ -938,10 +972,10 @@ def view_calculators(plan, token):
                            "Enter what you owe and the program works out the payment and the total interest."),
                 unsafe_allow_html=True)
     c1, c2, c3, c4 = st.columns(4)
-    balance = c1.number_input("Amount owed ($)", min_value=0.0, value=250_000.0, step=5_000.0, key="c_mort_bal")
-    rate = c2.number_input("Interest rate (%)", min_value=0.0, max_value=30.0, value=6.5, step=0.125, key="c_mort_rate")
-    years = c3.number_input("Years left", min_value=0, max_value=50, value=25, key="c_mort_years")
-    extra = c4.number_input("Extra paid each month ($)", min_value=0.0, value=200.0, step=50.0, key="c_mort_extra")
+    balance = num_input(c1, "Amount owed ($)", min_value=0.0, value=250_000.0, step=5_000.0, key="c_mort_bal")
+    rate = num_input(c2, "Interest rate (%)", min_value=0.0, max_value=30.0, value=6.5, step=0.125, key="c_mort_rate")
+    years = num_input(c3, "Years left", min_value=0, max_value=50, value=25, key="c_mort_years")
+    extra = num_input(c4, "Extra paid each month ($)", min_value=0.0, value=200.0, step=50.0, key="c_mort_extra")
     mortgage = finance.Mortgage(balance, rate / 100, years)
     months_x, interest_x = finance.balance_after_extra_payments(mortgage, extra)
     st.markdown(ui.stat_strip([
@@ -965,19 +999,19 @@ def view_calculators(plan, token):
                            "Works in today's dollars: the return used is after inflation."),
                 unsafe_allow_html=True)
     d1, d2, d3, d4 = st.columns(4)
-    spend_goal = d1.number_input("Yearly spending in retirement ($)", min_value=0.0,
+    spend_goal = num_input(d1, "Yearly spending in retirement ($)", min_value=0.0,
                                  value=float(plan.annual_spending), step=1_000.0, key="c_goal_spend")
-    other_income = d2.number_input("Yearly Social Security and pension ($)", min_value=0.0, value=30_000.0,
+    other_income = num_input(d2, "Yearly Social Security and pension ($)", min_value=0.0, value=30_000.0,
                                    step=1_000.0, key="c_goal_income")
-    swr = d3.number_input("Withdrawal rate (%)", min_value=0.5, max_value=20.0, value=4.0, step=0.25,
+    swr = num_input(d3, "Withdrawal rate (%)", min_value=0.5, max_value=20.0, value=4.0, step=0.25,
                           key="c_goal_swr")
-    nominal = d4.number_input("Expected return (% a year)", min_value=-5.0, max_value=20.0, value=6.0, step=0.25,
+    nominal = num_input(d4, "Expected return (% a year)", min_value=-5.0, max_value=20.0, value=6.0, step=0.25,
                               key="c_goal_return")
     e1, e2, e3 = st.columns(3)
-    have = e1.number_input("Saved so far ($)", min_value=0.0, value=float(plan.starting_balance), step=10_000.0,
+    have = num_input(e1, "Saved so far ($)", min_value=0.0, value=float(plan.starting_balance), step=10_000.0,
                            key="c_goal_have")
-    left_years = e2.number_input("Years until retirement", min_value=1, max_value=60, value=20, key="c_goal_years")
-    infl = e3.number_input("Expected inflation (%)", min_value=0.0, max_value=15.0, value=2.5, step=0.25,
+    left_years = num_input(e2, "Years until retirement", min_value=1, max_value=60, value=20, key="c_goal_years")
+    infl = num_input(e3, "Expected inflation (%)", min_value=0.0, max_value=15.0, value=2.5, step=0.25,
                            key="c_goal_infl")
     target = finance.retirement_number(spend_goal, other_income, swr / 100)
     r_real = finance.real_return(nominal / 100, infl / 100)
