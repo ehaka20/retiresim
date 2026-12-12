@@ -41,7 +41,7 @@ from retiresim.presets import PRESETS, plan_from_json, plan_to_json
 from retiresim.report import (build_html_report, format_currency, results_to_csv, yearly_csv,
                               yearly_table)
 from retiresim.return_models import MODEL_NAMES, MarketAssumptions, SimulatedReturns
-from retiresim.scenario import Plan, plan_problems, run_plan, simulate_returns
+from retiresim.scenario import STRESS_TESTS, Plan, plan_problems, run_plan, simulate_returns
 from retiresim.sequence_risk import sequence_risk_analysis
 from retiresim.statistics import (compute_extended, depletion_curve,
                                   percentile_balance_over_time, percentile_real_balance_over_time,
@@ -321,6 +321,7 @@ def plan_to_widgets(plan: Plan) -> dict:
         "w_lump_amt": float(lump.amount) if lump else 25_000.0,
         "w_pretax": int(round(t.pretax_share * 100)), "w_roth": int(round(t.roth_share * 100)),
         "w_pretax_rate": _percent(t.pretax_rate), "w_cg_rate": _percent(t.capital_gains_rate),
+        "w_stress_crash": "crash" in plan.stress, "w_stress_stag": "stagflation" in plan.stress,
         "w_inc_rate": _percent(t.income_tax_rate), "w_haircut": _percent(plan.return_adjustment),
         "w_legacy": float(plan.legacy_target),
     }
@@ -425,7 +426,8 @@ def widgets_to_plan() -> Plan:
         annual_fee=s["w_fee"] / 100, strategy=strategy, strategy_params=strat_params,
         model=model, model_params=model_params, n_paths=int(s["w_paths"]), seed=int(s["w_seed"]),
         income_streams=tuple(income), lump_sums=lumps, payments=payments, taxes=taxes,
-        return_adjustment=-s["w_haircut"] / 100, legacy_target=float(s["w_legacy"]))
+        return_adjustment=-s["w_haircut"] / 100, legacy_target=float(s["w_legacy"]),
+        stress=tuple(n for n, on in (("crash", s["w_stress_crash"]), ("stagflation", s["w_stress_stag"])) if on))
 
 
 def init_state() -> None:
@@ -503,6 +505,11 @@ def sidebar(info: DataInfo) -> None:
                 num_input(st, "Tax rate on Social Security and pension (%)", 0.0, 60.0, step=1.0,
                                 key="w_inc_rate")
 
+            with st.expander("Stress tests"):
+                st.caption("Add a bad stretch at the start of retirement and see if the plan survives.")
+                st.checkbox(STRESS_TESTS["crash"], key="w_stress_crash")
+                st.checkbox(STRESS_TESTS["stagflation"], key="w_stress_stag")
+
             with st.expander("Spending rule and market model"):
                 st.selectbox("Strategy", list(STRATEGY_LABELS.values()), key="w_strategy")
                 st.caption("Only for the Dynamic strategy:")
@@ -574,19 +581,65 @@ def show(fig) -> None:
     st.pyplot(fig)
 
 
+def png_bytes(fig) -> bytes:
+    import io
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=200, facecolor=fig.get_facecolor())
+    return buf.getvalue()
+
+
+def pin_baseline(label: str, real_bands, nominal_bands, success: float) -> None:
+    st.session_state["baseline"] = {"label": label, "real": real_bands, "nominal": nominal_bands,
+                                    "success": success}
+
+
+def clear_baseline() -> None:
+    st.session_state.pop("baseline", None)
+
+
+def new_random_markets() -> None:
+    import random
+    seed = random.randint(1, 999_999)
+    st.session_state["w_seed"] = seed
+    st.session_state["committed_plan"] = st.session_state["committed_plan"].with_(seed=seed)
+
+
 def view_overview(plan, result, returns, stats, info):
     mode = st.radio("Show dollars as", ["Today's dollars", "Future dollars"], horizontal=True,
                     key="dollars_mode",
                     help="Today's dollars show what the money will actually buy. "
                          "Future dollars are the bigger numbers on a future bank statement.")
     real = mode == "Today's dollars"
+    bands = percentile_real_balance_over_time(result) if real else percentile_balance_over_time(result)
+    base = st.session_state.get("baseline")
+    ghost = (base["real"] if real else base["nominal"]) if base else None
+    b1, b2, b3 = st.columns([2, 2, 3])
+    if base:
+        b1.button("Clear pinned plan", on_click=clear_baseline, key="clear_base")
+        b2.markdown(ui.note(f"Pinned: {base['label']}. The dashed orange lines show it; "
+                            f"it lasts in {base['success'] * 100:.0f}% of futures, this plan "
+                            f"{stats.success_probability * 100:.0f}%."), unsafe_allow_html=True)
+    else:
+        b1.button("Pin this plan to compare", on_click=pin_baseline, key="pin_base",
+                  args=(f"{format_currency(plan.annual_spending)} a year from {format_currency(plan.starting_balance)}",
+                        percentile_real_balance_over_time(result), percentile_balance_over_time(result),
+                        stats.success_probability),
+                  help="Keeps this plan on the chart as dashed lines while you change the sidebar "
+                       "and press Run, so you can see what each change does.")
+    b3.button("Try different random markets", on_click=new_random_markets, key="new_seed",
+              help="The same plan against a fresh set of simulated futures. Results should be close; "
+                   "if they swing a lot, raise the number of simulations.")
     left, right = st.columns(2)
     with left:
-        bands = percentile_real_balance_over_time(result) if real else percentile_balance_over_time(result)
-        show(charts.fan_chart(result, bands, "Portfolio balance over time ("
-                              + ("today's dollars)" if real else "future dollars)")))
+        fan = charts.fan_chart(result, bands, "Portfolio balance over time ("
+                               + ("today's dollars)" if real else "future dollars)"), baseline=ghost)
+        show(fan)
+        st.download_button("Download this chart (PNG)", png_bytes(fan), "retiresim_balance_chart.png",
+                           "image/png", key="png_fan")
     with right:
-        show(charts.histogram(result, real=real))
+        kind = st.radio("Show", ["Histogram", "Cumulative"], horizontal=True, key="hist_kind",
+                        help="Cumulative shows the share of futures that end at or below each balance.")
+        show(charts.histogram(result, real=real, cumulative=(kind == "Cumulative")))
     st.markdown(ui.heading("Ending balance",
                            "What is left after the last year, in today's dollars."), unsafe_allow_html=True)
     table = pd.DataFrame({"Percentile": [f"{p}th" for p in stats.ending_real_percentiles],
@@ -635,6 +688,15 @@ def view_cashflow(plan, result, stats):
 
 
 def view_risk(plan, result, returns, token, stats):
+    ending = result.real_balances[:, -1]
+    floor = float(np.percentile(ending, 5))
+    worst_tail = float(ending[ending <= floor].mean()) if (ending <= floor).any() else floor
+    st.markdown(ui.stat_strip([
+        ("Bad-luck floor", format_currency(floor), "only 1 in 20 futures ends lower, today's dollars"),
+        ("Average of the worst 5%", format_currency(worst_tail), "ending balance, today's dollars"),
+        ("Typical future", format_currency(float(np.median(ending))), "median ending balance"),
+        ("Best 1 in 10", format_currency(float(np.percentile(ending, 90))), "90th percentile, today's dollars"),
+    ]), unsafe_allow_html=True)
     st.markdown(ui.stat_strip([
         ("Average worst drop", f"{stats.average_max_drawdown * 100:.0f}%",
          "peak-to-trough, typical future"),
