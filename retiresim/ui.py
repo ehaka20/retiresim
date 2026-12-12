@@ -240,3 +240,11 @@ def key_numbers(stats, plan) -> list[tuple[str, str, str]]:
 def field_error(message: str) -> str:
     import html
     return f"<div class='rs-field-error'>{html.escape(message)}</div>"
+
+
+def live_format_html() -> str:
+    """A tiny script that adds commas to the number boxes as you type.
+    It only touches boxes whose key ends in __text (the app's number fields)."""
+    from pathlib import Path
+    script = (Path(__file__).with_name("live_format.js")).read_text(encoding="utf-8")
+    return f"<script>{script}</script>"

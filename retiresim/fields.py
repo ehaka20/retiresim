@@ -11,8 +11,9 @@ def format_number(value: float, integer: bool = False) -> str:
     """Show a number the way a person would type it: 1,200,000 or 0.25."""
     if integer:
         return f"{int(round(value)):,}" if abs(value) >= 10_000 else str(int(round(value)))
-    text = f"{float(value):,.2f}".rstrip("0").rstrip(".")
-    return text or "0"
+    if float(value) == int(float(value)):
+        return f"{int(value):,}"
+    return f"{float(value):,.2f}"        # cents only when there are some
 
 
 def parse_number(text: str, integer: bool = False, lo: float | None = None,
