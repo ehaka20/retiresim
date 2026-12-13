@@ -63,6 +63,12 @@ section[data-testid="stSidebar"] [data-testid="stTooltipIcon"] svg{{color:#8fb9a
 section[data-testid="stSidebar"] .stButton button,section[data-testid="stSidebar"] .stDownloadButton button{{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.16);}}
 section[data-testid="stSidebar"] .stButton button *,section[data-testid="stSidebar"] .stDownloadButton button *{{color:#fff!important;}}
 section[data-testid="stSidebar"] .stButton button:hover,section[data-testid="stSidebar"] .stDownloadButton button:hover{{background:rgba(255,255,255,.16);border-color:var(--mint);box-shadow:none;}}
+section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"]{{background:#fff!important;border:1px dashed #9db8af!important;border-radius:12px;}}
+section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] *{{color:#10221f!important;}}
+section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] small{{color:#42574f!important;}}
+section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button{{background:#fff!important;border:1px solid #12705c!important;}}
+section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button *{{color:#12705c!important;}}
+section[data-testid="stSidebar"] [data-testid="stFileUploaderFile"] *{{color:#d8ebe4!important;}}
 section[data-testid="stSidebar"] .rs-field-error{{color:#ffb9a3;}}
 section[data-testid="stSidebar"] hr{{border-color:rgba(255,255,255,.12);}}
 [class*="st-key-FormSubmitter-plan_form"]{{position:sticky;bottom:0;z-index:5;width:100%;background:linear-gradient(rgba(11,47,42,0),var(--dark) 38%);padding:1.6rem 0 .8rem;}}
@@ -70,6 +76,7 @@ section[data-testid="stSidebar"] hr{{border-color:rgba(255,255,255,.12);}}
 div[data-testid="stFormSubmitButton"] button{{background:var(--mint);border:0;border-radius:14px;padding:.7rem 0;font-weight:800;font-size:1rem;}}
 div[data-testid="stFormSubmitButton"] button,div[data-testid="stFormSubmitButton"] button *{{color:#06241e!important;}}
 div[data-testid="stFormSubmitButton"] button:hover{{background:#8ee8c9;}}
+section[data-testid="stSidebar"] [data-testid="stFormSubmitButton"],section[data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button{{width:100%;}}
 section[data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button{{background:var(--mint);border:0;}}
 .rs-brand{{display:flex;align-items:center;gap:.65rem;margin:0 0 .5rem;}}
 .rs-mark{{width:30px;height:30px;border-radius:50%;background:var(--mint);display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:7px;box-sizing:border-box;}}
@@ -88,9 +95,9 @@ section[data-testid="stSidebar"] .rs-tag{{color:#a9c9be;}}
 .rs-side-user .n{{font-weight:700;color:#fff;line-height:1.15;}}
 .rs-side-user .s{{font-size:.78rem;color:#a9c9be;}}
 .rs-side-user .rs-av{{background:var(--mint);color:var(--dark);}}
-.rs-hero{{background:radial-gradient(120% 140% at 100% 0%,#17584d 0%,var(--dark) 55%);border-radius:28px;padding:46px 52px;display:flex;flex-wrap:wrap;gap:40px 56px;align-items:center;box-shadow:0 18px 40px rgba(11,47,42,.22);}}
-.rs-hero>div:first-child{{flex:1 1 340px;min-width:0;}}
-.rs-hero>div:last-child{{flex:0 1 330px;min-width:260px;margin:0 auto;}}
+.rs-hero{{background:radial-gradient(120% 140% at 100% 0%,#17584d 0%,var(--dark) 55%);border-radius:28px;padding:42px 40px;display:flex;flex-wrap:wrap;gap:32px 40px;align-items:center;box-shadow:0 18px 40px rgba(11,47,42,.22);}}
+.rs-hero>div:first-child{{flex:1 1 300px;min-width:0;}}
+.rs-hero>div:last-child{{flex:0 1 300px;min-width:240px;margin:0 auto;}}
 .stApp .rs-hero h1,.stApp .rs-hero h1 *{{color:#fff!important;}}
 .stApp .rs-hero h1{{font-family:var(--serif);font-size:3.1rem;line-height:1.06;font-weight:600;letter-spacing:-.02em;margin:0 0 1rem;color:#fff;padding:0;}}
 .stApp .rs-hero p{{margin:.35rem 0;color:#b9d6cc!important;font-size:1.04rem;line-height:1.55;max-width:46ch;}}
@@ -105,7 +112,7 @@ section[data-testid="stSidebar"] .rs-tag{{color:#a9c9be;}}
 .stApp .rs-key span{{display:inline-flex;align-items:center;gap:.45rem;color:#b9d6cc;}}
 .rs-key i{{width:.75rem;height:.75rem;border-radius:50%;background:var(--mint);display:inline-block;}}
 .rs-key i.x{{background:#ff7a59;}}
-.rs-strip{{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:14px 0 1.6rem;}}
+.rs-strip{{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px;margin:14px 0 1.6rem;}}
 .rs-stat{{background:var(--surface);border-radius:22px;padding:22px 24px;box-shadow:0 1px 2px rgba(16,34,31,.05),0 10px 26px rgba(16,34,31,.06);}}
 .rs-stat .l{{color:var(--ink2);font-size:.86rem;font-weight:600;margin-bottom:.35rem;}}
 .rs-stat .v{{font-family:var(--serif);font-size:clamp(1.5rem,2.1vw,2.1rem);overflow-wrap:anywhere;font-weight:600;letter-spacing:-.02em;color:var(--blue-deep);line-height:1.1;}}
