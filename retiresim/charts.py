@@ -207,19 +207,20 @@ def depletion_chart(curve: np.ndarray, comparison: dict[str, np.ndarray] | None 
     """Share of simulated futures that have run out of money by each year."""
     fig, ax = _canvas()
     years = np.arange(len(curve))
-    ax.plot(years, curve * 100, color=BLUE, linewidth=2)
-    labels = [(years[-1], curve[-1] * 100, "This plan", BLUE)]
     top = float(np.max(curve))
     if comparison:
+        ax.plot(years, curve * 100, color=BLUE, linewidth=2.4, label="This plan", zorder=3)
         for i, (name, c) in enumerate(comparison.items(), start=1):
-            ax.plot(np.arange(len(c)), c * 100, color=SERIES[i % 3], linewidth=2)
-            labels.append((len(c) - 1, c[-1] * 100, name, INK_2))
+            ax.plot(np.arange(len(c)), c * 100, color=SERIES[i % 3], linewidth=2, label=name)
             top = max(top, float(np.max(c)))
+        ax.legend(loc="upper left", frameon=False, fontsize=9, labelcolor=INK_2)
+    else:
+        ax.plot(years, curve * 100, color=BLUE, linewidth=2)
+        _label(ax, years[-1], curve[-1] * 100, "This plan", BLUE)
     ax.set_ylim(0, max(10, top * 120))
-    _label_group(ax, labels)
     ax.yaxis.set_major_formatter(FuncFormatter(_percent))
     return _finish(fig, ax, "Chance the money has run out by each year", "Year", None,
-                   right_pad=0.30 if comparison else 0.14)
+                   right_pad=0 if comparison else 0.14)
 
 
 def cashflow_chart(years, spending_p50, income_p50, withdrawal_p50, taxes_p50=None) -> Figure:
