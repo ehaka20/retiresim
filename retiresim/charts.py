@@ -75,6 +75,28 @@ def _label(ax, x, y, text, color=INK_2, **kw):
                 va="center", fontsize=9, color=color, **kw)
 
 
+def _label_group(ax, items, min_gap=0.075):
+    """Draw end-of-line labels and push apart any that would overlap.
+
+    items: (x, y, text, color) tuples. Labels are spread in axes-fraction space
+    so that neighbours are at least min_gap of the axis height apart.
+    """
+    lo, hi = ax.get_ylim()
+    span = (hi - lo) or 1.0
+    order = sorted(range(len(items)), key=lambda i: items[i][1])
+    fracs = [(items[i][1] - lo) / span for i in order]
+    for k in range(1, len(fracs)):
+        fracs[k] = max(fracs[k], fracs[k - 1] + min_gap)
+    overflow = fracs[-1] - 0.97
+    if overflow > 0:
+        fracs = [f - overflow for f in fracs]
+        for k in range(len(fracs) - 2, -1, -1):
+            fracs[k] = min(fracs[k], fracs[k + 1] - min_gap)
+    for f, i in zip(fracs, order):
+        x, _y, text, color = items[i]
+        _label(ax, x, lo + f * span, text, color)
+
+
 def _finish(fig, ax, title=None, xlabel=None, ylabel=None, right_pad=0.0):
     if title:
         ax.set_title(title, loc="left", fontsize=11, color=INK, fontweight="bold", pad=12)
@@ -186,14 +208,18 @@ def depletion_chart(curve: np.ndarray, comparison: dict[str, np.ndarray] | None 
     fig, ax = _canvas()
     years = np.arange(len(curve))
     ax.plot(years, curve * 100, color=BLUE, linewidth=2)
-    _label(ax, years[-1], curve[-1] * 100, "This plan", BLUE)
+    labels = [(years[-1], curve[-1] * 100, "This plan", BLUE)]
+    top = float(np.max(curve))
     if comparison:
         for i, (name, c) in enumerate(comparison.items(), start=1):
             ax.plot(np.arange(len(c)), c * 100, color=SERIES[i % 3], linewidth=2)
-            _label(ax, len(c) - 1, c[-1] * 100, name, INK_2)
-    ax.set_ylim(0, max(10, float(np.max(curve)) * 120))
+            labels.append((len(c) - 1, c[-1] * 100, name, INK_2))
+            top = max(top, float(np.max(c)))
+    ax.set_ylim(0, max(10, top * 120))
+    _label_group(ax, labels)
     ax.yaxis.set_major_formatter(FuncFormatter(_percent))
-    return _finish(fig, ax, "Chance the money has run out by each year", "Year", None, right_pad=0.14)
+    return _finish(fig, ax, "Chance the money has run out by each year", "Year", None,
+                   right_pad=0.30 if comparison else 0.14)
 
 
 def cashflow_chart(years, spending_p50, income_p50, withdrawal_p50, taxes_p50=None) -> Figure:
@@ -297,11 +323,12 @@ def mortgage_balance_chart(balances, extra_balances=None) -> Figure:
     fig, ax = _canvas(height=3.8)
     years = np.arange(len(balances))
     ax.plot(years, balances, color=BLUE, linewidth=2)
-    _label(ax, years[-1], balances[-1], "Your loan", BLUE)
+    labels = [(years[-1], balances[-1], "Your loan", BLUE)]
     if extra_balances is not None:
         ax.plot(np.arange(len(extra_balances)), extra_balances, color=ORANGE, linewidth=2)
-        _label(ax, len(extra_balances) - 1, extra_balances[-1], "With extra", INK_2)
+        labels.append((len(extra_balances) - 1, extra_balances[-1], "With extra", INK_2))
     ax.set_ylim(bottom=0)
+    _label_group(ax, labels)
     ax.yaxis.set_major_formatter(FuncFormatter(_money))
     return _finish(fig, ax, "Amount still owed", "Year", right_pad=0.1)
 
