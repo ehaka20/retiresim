@@ -308,14 +308,24 @@ def strategy_chart(rows: dict[str, tuple[float, float]]) -> Figure:
 
 def backtest_chart(start_years, ending_real, depleted) -> Figure:
     """Ending balance for retirees who started in each historical year."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
     fig, ax = _canvas()
-    colors = [CRITICAL if d else BLUE for d in depleted]
-    ax.bar(start_years, ending_real, color=colors, width=0.75, linewidth=0)
+    start_years = np.asarray(start_years)
+    depleted = np.asarray(depleted, dtype=bool)
+    ax.bar(start_years[~depleted], np.asarray(ending_real)[~depleted], color=BLUE, width=0.75, linewidth=0)
     ax.yaxis.set_major_formatter(FuncFormatter(_money))
     ax.set_ylim(bottom=0)
-    if any(depleted):
-        ax.annotate("Ran out of money", (start_years[int(np.argmax(depleted))], 0),
-                    xytext=(0, 14), textcoords="offset points", fontsize=9, color=CRITICAL)
+    handles = [Patch(facecolor=BLUE, label="Money left after 30 years")]
+    if depleted.any():
+        # Starts that ran out have no bar to draw, so mark each one on the baseline.
+        ax.plot(start_years[depleted], np.zeros(int(depleted.sum())), linestyle="none", marker="o",
+                markersize=7, color=CRITICAL, markeredgecolor="white", markeredgewidth=1,
+                clip_on=False, zorder=5)
+        handles.append(Line2D([0], [0], linestyle="none", marker="o", markersize=7, color=CRITICAL,
+                              markeredgecolor="white", label="Ran out of money"))
+    ax.legend(handles=handles, loc="upper left", frameon=False, fontsize=9, labelcolor=INK_2)
     return _finish(fig, ax, "Ending balance by retirement start year (today's dollars)", "Start year")
 
 
